@@ -1,0 +1,44 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build
+        run: |
+          xcodebuild \
+            -project LiveCaptions.xcodeproj \
+            -scheme LiveCaptions \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/LiveCaptions.app Payload/
+          echo "Embedded extensions:"
+          ls Payload/LiveCaptions.app/PlugIns
+          zip -qry LiveCaptions-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiveCaptions-unsigned-ipa
+          path: LiveCaptions-unsigned.ipa
